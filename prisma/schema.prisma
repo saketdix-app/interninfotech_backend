@@ -1,0 +1,567 @@
+// Intern Infotech platform database schema (MySQL)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  FACULTY
+  STUDENT
+  COUNSELLOR
+  SALES
+  MARKETING
+  TELECALLER
+  ACCOUNTS
+  EXAM_COORDINATOR
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  DISABLED
+}
+
+model User {
+  id                 Int        @id @default(autoincrement())
+  name               String
+  email              String     @unique
+  phone              String?
+  passwordHash       String
+  role               Role
+  enrollmentNo       String?    @unique // students only, e.g. IIT-26-00015
+  status             UserStatus @default(PENDING)
+  lastLeadAssignedAt DateTime?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  studentProfile     StudentProfile?
+  facultyBatches     Batch[]          @relation("BatchFaculty")
+  batchMemberships   BatchStudent[]
+  contents           Content[]
+  telecallerLeads    Lead[]           @relation("LeadTelecaller")
+  counsellorLeads    Lead[]           @relation("LeadCounsellor")
+  followUps          LeadFollowUp[]
+  leadActivities     LeadActivity[]
+  enrollments        Enrollment[]     @relation("EnrollmentStudent")
+  enrollmentsCreated Enrollment[]     @relation("EnrollmentCreator")
+  payments           Payment[]        @relation("PaymentStudent")
+  paymentsRecorded   Payment[]        @relation("PaymentRecorder")
+  notifications      Notification[]
+  enrolledFromLead   Lead?            @relation("LeadEnrolledStudent")
+  auditLogs          AuditLog[]
+  broadcasts         Broadcast[]
+  batchesCreated     Batch[]          @relation("BatchCreator")
+  extraRoles         UserRole[]
+  examsCreated       Exam[]           @relation("ExamCreator")
+  examAssignments    ExamAssignment[]
+  examAttempts       ExamAttempt[]
+  certificates       Certificate[]
+}
+
+// Running numbers (student enrollment numbers, certificate numbers).
+model Sequence {
+  name  String @id
+  value Int    @default(0)
+}
+
+enum ExamStatus {
+  DRAFT
+  SCHEDULED
+  CLOSED
+}
+
+enum QuestionType {
+  SINGLE
+  MULTIPLE
+}
+
+model Exam {
+  id                Int              @id @default(autoincrement())
+  title             String
+  description       String?          @db.Text
+  courseId          Int?
+  course            Course?          @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  durationMinutes   Int              @default(90)
+  passPercent       Int              @default(40)
+  startAt           DateTime?
+  joinWindowMinutes Int              @default(15) // how late a student may still start
+  shuffleQuestions  Boolean          @default(true)
+  showResult        Boolean          @default(true) // show score to the student right after submitting
+  status            ExamStatus       @default(DRAFT)
+  closedAt          DateTime?
+  createdById       Int?
+  createdBy         User?            @relation("ExamCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  sets              ExamSet[]
+  assignments       ExamAssignment[]
+  attempts          ExamAttempt[]
+  certificates      Certificate[]
+
+  @@index([status, startAt])
+}
+
+model ExamSet {
+  id          Int              @id @default(autoincrement())
+  examId      Int
+  exam        Exam             @relation(fields: [examId], references: [id], onDelete: Cascade)
+  name        String
+  createdAt   DateTime         @default(now())
+  questions   ExamQuestion[]
+  assignments ExamAssignment[]
+  attempts    ExamAttempt[]
+
+  @@unique([examId, name])
+}
+
+model ExamQuestion {
+  id          Int          @id @default(autoincrement())
+  setId       Int
+  set         ExamSet      @relation(fields: [setId], references: [id], onDelete: Cascade)
+  position    Int
+  text        String       @db.Text
+  type        QuestionType @default(SINGLE)
+  options     Json // ["option A", "option B", ...]
+  correct     Json // [0] or [0, 2] (option indexes)
+  marks       Int          @default(1)
+  explanation String?      @db.Text
+
+  @@index([setId, position])
+}
+
+// A set given to a whole batch or to one student. A student's own assignment wins over their batch's.
+model ExamAssignment {
+  id        Int      @id @default(autoincrement())
+  examId    Int
+  exam      Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  setId     Int
+  set       ExamSet  @relation(fields: [setId], references: [id], onDelete: Cascade)
+  batchId   Int?
+  batch     Batch?   @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  studentId Int?
+  student   User?    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([examId, batchId])
+  @@unique([examId, studentId])
+}
+
+model ExamAttempt {
+  id            Int          @id @default(autoincrement())
+  examId        Int
+  exam          Exam         @relation(fields: [examId], references: [id], onDelete: Cascade)
+  setId         Int
+  set           ExamSet      @relation(fields: [setId], references: [id], onDelete: Cascade)
+  studentId     Int
+  student       User         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  questionOrder Json // question ids in the order this student sees them
+  answers       Json? // { "<questionId>": [optionIndex, ...] }
+  startedAt     DateTime     @default(now())
+  deadlineAt    DateTime
+  submittedAt   DateTime?
+  autoSubmitted Boolean      @default(false)
+  score         Int?
+  maxScore      Int?
+  percent       Decimal?     @db.Decimal(5, 2)
+  passed        Boolean?
+  certificate   Certificate?
+
+  @@unique([examId, studentId])
+  @@index([submittedAt, deadlineAt])
+}
+
+model Certificate {
+  id         Int         @id @default(autoincrement())
+  certNo     String      @unique
+  verifyCode String      @unique
+  attemptId  Int         @unique
+  attempt    ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  examId     Int
+  exam       Exam        @relation(fields: [examId], references: [id], onDelete: Cascade)
+  studentId  Int
+  student    User        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  issuedAt   DateTime    @default(now())
+}
+
+// Additional roles: one person can be, say, a counsellor and a tele caller.
+// User.role stays the main role; these are added on top of it.
+model UserRole {
+  userId    Int
+  role      Role
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, role])
+  @@index([role])
+}
+
+model StudentProfile {
+  id                 Int       @id @default(autoincrement())
+  userId             Int       @unique
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  whatsappNumber     String?
+  whatsappOptIn      Boolean   @default(false)
+  emailNotifications Boolean   @default(true)
+  dateOfBirth        DateTime?
+  address            String?   @db.Text
+  city               String?
+  qualification      String?
+  parentName         String?
+  parentPhone        String?
+  parentAltPhone     String?
+  parentEmail        String?
+  updatedAt          DateTime  @updatedAt
+}
+
+model Course {
+  id             Int          @id @default(autoincrement())
+  title          String
+  slug           String       @unique
+  tagline        String?
+  description    String?      @db.Text
+  durationMonths Int?
+  mode           String?      @default("Classroom, Indore")
+  fee            Decimal?     @db.Decimal(10, 2)
+  tools          Json?
+  highlight      String?
+  isCustom       Boolean      @default(false)
+  isPublished    Boolean      @default(true)
+  sortOrder      Int          @default(0)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  batches        Batch[]
+  enrollments    Enrollment[]
+  exams          Exam[]
+}
+
+model Batch {
+  id              Int              @id @default(autoincrement())
+  name            String
+  courseId        Int?
+  course          Course?          @relation(fields: [courseId], references: [id])
+  facultyId       Int?
+  faculty         User?            @relation("BatchFaculty", fields: [facultyId], references: [id])
+  startDate       DateTime?
+  endDate         DateTime?
+  timing          String?
+  isActive        Boolean          @default(true)
+  createdById     Int?
+  createdBy       User?            @relation("BatchCreator", fields: [createdById], references: [id])
+  statusChangedAt DateTime?
+  createdAt       DateTime         @default(now())
+  students        BatchStudent[]
+  contents        ContentBatch[]
+  examAssignments ExamAssignment[]
+  enrollments     Enrollment[]
+}
+
+model BatchStudent {
+  batchId   Int
+  studentId Int
+  batch     Batch    @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  student   User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  joinedAt  DateTime @default(now())
+
+  @@id([batchId, studentId])
+}
+
+enum ContentType {
+  FILE
+  VIDEO
+  AUDIO
+  IMAGE
+  LINK
+  NOTE
+}
+
+model Content {
+  id           Int            @id @default(autoincrement())
+  title        String
+  description  String?        @db.Text
+  type         ContentType
+  filePath     String? // local file name, or S3 object key when storage = "s3"
+  storage      String         @default("local")
+  fileName     String?
+  fileSize     Int?
+  mimeType     String?
+  url          String?        @db.Text
+  body         String?        @db.Text
+  uploadedById Int
+  uploadedBy   User           @relation(fields: [uploadedById], references: [id])
+  createdAt    DateTime       @default(now())
+  batches      ContentBatch[]
+}
+
+model ContentBatch {
+  contentId  Int
+  batchId    Int
+  content    Content  @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  batch      Batch    @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  assignedAt DateTime @default(now())
+
+  @@id([contentId, batchId])
+}
+
+enum LeadSource {
+  WEBSITE
+  LINKEDIN
+  META
+  WHATSAPP
+  MANUAL
+  REFERRAL
+  WALK_IN
+  IMPORT
+  OTHER
+}
+
+enum EnquiryType {
+  INDIVIDUAL
+  COLLEGE
+  COMPANY
+}
+
+// Tele caller stage: NEW -> CONTACTED -> FOLLOW_UP / NOT_INTERESTED -> READY_FOR_COUNSELLING
+// Counsellor stage: COUNSELLING -> ENROLLED / LOST
+enum LeadStatus {
+  NEW
+  CONTACTED
+  FOLLOW_UP
+  NOT_INTERESTED
+  READY_FOR_COUNSELLING
+  COUNSELLING
+  ENROLLED
+  LOST
+}
+
+model Lead {
+  id                Int            @id @default(autoincrement())
+  name              String
+  email             String?
+  phone             String?
+  city              String?
+  source            LeadSource     @default(WEBSITE)
+  enquiryType       EnquiryType    @default(INDIVIDUAL)
+  organization      String?
+  designation       String?
+  teamSize          Int?
+  courseInterest    String?
+  message           String?        @db.Text
+  status            LeadStatus     @default(NEW)
+  externalId        String?
+  campaign          String?
+  rawPayload        Json?
+  telecallerId      Int?
+  telecaller        User?          @relation("LeadTelecaller", fields: [telecallerId], references: [id])
+  counsellorId      Int?
+  counsellor        User?          @relation("LeadCounsellor", fields: [counsellorId], references: [id])
+  enrolledStudentId Int?           @unique
+  enrolledStudent   User?          @relation("LeadEnrolledStudent", fields: [enrolledStudentId], references: [id])
+  nextFollowUpAt    DateTime?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  followUps         LeadFollowUp[]
+  activities        LeadActivity[]
+
+  @@unique([source, externalId])
+  @@index([status])
+  @@index([telecallerId])
+  @@index([counsellorId])
+}
+
+model LeadFollowUp {
+  id          Int       @id @default(autoincrement())
+  leadId      Int
+  lead        Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  userId      Int
+  user        User      @relation(fields: [userId], references: [id])
+  note        String    @db.Text
+  outcome     String?
+  scheduledAt DateTime?
+  completed   Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+}
+
+model LeadActivity {
+  id         Int         @id @default(autoincrement())
+  leadId     Int
+  lead       Lead        @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  userId     Int?
+  user       User?       @relation(fields: [userId], references: [id])
+  action     String
+  fromStatus LeadStatus?
+  toStatus   LeadStatus?
+  note       String?     @db.Text
+  createdAt  DateTime    @default(now())
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  DROPPED
+}
+
+enum FeePlan {
+  LUMP_SUM
+  INSTALLMENTS
+}
+
+model Enrollment {
+  id           Int              @id @default(autoincrement())
+  studentId    Int
+  student      User             @relation("EnrollmentStudent", fields: [studentId], references: [id])
+  courseId     Int
+  course       Course           @relation(fields: [courseId], references: [id])
+  batchId      Int?
+  batch        Batch?           @relation(fields: [batchId], references: [id])
+  totalFee     Decimal          @db.Decimal(10, 2)
+  discount     Decimal          @default(0) @db.Decimal(10, 2)
+  status       EnrollmentStatus @default(ACTIVE)
+  // How the fee is paid: all at once, or a down payment then monthly installments.
+  feePlan          FeePlan?
+  downPayment      Decimal?     @db.Decimal(10, 2)
+  installmentCount Int?
+  createdById  Int?
+  createdBy    User?            @relation("EnrollmentCreator", fields: [createdById], references: [id])
+  createdAt    DateTime         @default(now())
+  payments     Payment[]
+  installments FeeInstallment[]
+}
+
+// Fee schedule. An installment counts as paid once PAID payments on the enrollment
+// cover it (oldest due date first), so no manual matching is needed.
+model FeeInstallment {
+  id             Int        @id @default(autoincrement())
+  enrollmentId   Int
+  enrollment     Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  amount         Decimal    @db.Decimal(10, 2)
+  dueDate        DateTime
+  note           String?
+  lastReminderAt DateTime?
+  reminderCount  Int        @default(0)
+  createdAt      DateTime   @default(now())
+
+  @@index([dueDate])
+}
+
+enum PaymentMode {
+  CASH
+  UPI
+  BANK_TRANSFER
+  CARD
+  CHEQUE
+  ONLINE
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+model Payment {
+  id           Int           @id @default(autoincrement())
+  enrollmentId Int
+  enrollment   Enrollment    @relation(fields: [enrollmentId], references: [id])
+  studentId    Int
+  student      User          @relation("PaymentStudent", fields: [studentId], references: [id])
+  amount       Decimal       @db.Decimal(10, 2)
+  mode         PaymentMode
+  reference    String?
+  status       PaymentStatus @default(PENDING)
+  remarks      String?       @db.Text
+  paidAt       DateTime?
+  recordedById Int?
+  recordedBy   User?         @relation("PaymentRecorder", fields: [recordedById], references: [id])
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  receipt      Receipt?
+}
+
+model Receipt {
+  id             Int       @id @default(autoincrement())
+  paymentId      Int       @unique
+  payment        Payment   @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  receiptNumber  String    @unique
+  pdfPath        String
+  issuedAt       DateTime  @default(now())
+  whatsappSentAt DateTime?
+  emailSentAt    DateTime?
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  body      String   @db.Text
+  link      String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model MessageLog {
+  id        Int      @id @default(autoincrement())
+  channel   String
+  recipient String
+  subject   String?
+  status    String
+  mock      Boolean  @default(false)
+  error     String?  @db.Text
+  payload   Json?
+  createdAt DateTime @default(now())
+}
+
+model WebhookEvent {
+  id        Int      @id @default(autoincrement())
+  source    String
+  payload   Json
+  processed Boolean  @default(false)
+  error     String?  @db.Text
+  leadId    Int?
+  createdAt DateTime @default(now())
+}
+
+// Who did what and when. Written for every change made through the API.
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userName  String?
+  userRole  String?
+  action    String
+  entity    String?
+  entityId  Int?
+  summary   String   @db.Text
+  details   Json?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([action])
+  @@index([entity, entityId])
+  @@index([userId])
+}
+
+model Broadcast {
+  id           Int      @id @default(autoincrement())
+  createdById  Int
+  createdBy    User     @relation(fields: [createdById], references: [id])
+  subject      String
+  message      String   @db.Text
+  channels     Json
+  audience     Json
+  recipients   Int      @default(0)
+  whatsappSent Int      @default(0)
+  emailSent    Int      @default(0)
+  skipped      Int      @default(0)
+  failed       Int      @default(0)
+  status       String   @default("SENDING")
+  createdAt    DateTime @default(now())
+}

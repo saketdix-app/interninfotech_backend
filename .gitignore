@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+
+# Secrets: never commit real environment files
+.env
+.env.*
+!.env.example
+
+# Uploaded study material and generated receipts (student data)
+uploads/*
+receipts/*
+!uploads/.gitkeep
+!receipts/.gitkeep
+
+# OS / editor
+.DS_Store
+*.log
+*.pem
