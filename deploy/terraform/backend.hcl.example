@@ -1,0 +1,10 @@
+# Copy to backend.hcl (git-ignored), set the bucket name, then:
+#   terraform init -backend-config=backend.hcl
+# The state bucket is separate from the files bucket. Create it once with the AWS CLI
+# (see deploy/README.md, step 4). use_lockfile = native S3 locking, no DynamoDB table needed.
+bucket       = "interninfotech-tfstate"
+key          = "interninfotech/web/terraform.tfstate"
+region       = "us-east-1"
+encrypt      = true
+use_lockfile = true
+# profile    = "default"

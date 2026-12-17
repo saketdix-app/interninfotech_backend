@@ -1,0 +1,19 @@
+# Copy to terraform.tfvars (git-ignored) and fill in. Only key_name is required.
+
+key_name = "certezy"
+
+# aws_profile         = "default"
+# vpc_id              = "vpc-06c826d79c6764cbe"
+# subnet_id           = "subnet-018b5ef6147c5a184"
+# security_group_name = "launch-wizard-1"
+# security_group_id   = "sg-REPLACE-ME"   # set if several groups are named launch-wizard-1
+# instance_type       = "t2.small"
+# cpu_credits         = "unlimited"
+# root_volume_gb      = 64
+
+# S3: if the name 'interninfotech' is taken, choose another. If you already made the
+# bucket yourself, set create_s3_bucket = false.
+# s3_bucket_name   = "interninfotech"
+# create_s3_bucket = true
+
+# git_branch = "main"

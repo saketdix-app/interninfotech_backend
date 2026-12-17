@@ -10,7 +10,8 @@
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev",
     "db:seed": "node --env-file=.env prisma/seed.js",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "storage:sync-s3": "node --env-file=.env scripts/sync-to-s3.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1189.0",

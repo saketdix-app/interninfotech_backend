@@ -8,11 +8,23 @@ import { prisma } from '../lib/prisma.js';
 import { notify } from './notify.js';
 import { sendWhatsAppDocument } from './whatsapp.js';
 import { sendEmail } from './email.js';
+import { s3Configured, putFile, getFileTo, receiptPrefix } from './storage.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const RECEIPT_DIR = path.resolve(__dirname, '../../receipts');
 const LOGO = path.resolve(__dirname, '../../assets/logo.png');
 fs.mkdirSync(RECEIPT_DIR, { recursive: true });
+
+// Receipt PDFs live in S3 when it is configured (receipts/<number>.pdf). The local folder is
+// only a cache: a missing file is fetched back from S3 before it is served or sent.
+export async function receiptFile(pdfPath) {
+  const name = path.basename(pdfPath);
+  const file = path.join(RECEIPT_DIR, name);
+  if (!fs.existsSync(file) && s3Configured()) {
+    try { await getFileTo(`${receiptPrefix()}${name}`, file); } catch (e) { console.error('S3 receipt fetch failed', name, e.message); }
+  }
+  return file;
+}
 
 const inr = (n) => `Rs. ${Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -115,6 +127,9 @@ export async function issueReceipt(paymentId, { quiet = false } = {}) {
     receiptNumber, payment, student: payment.student,
     course: payment.enrollment.course, batch: payment.enrollment.batch, balance,
   });
+  if (s3Configured()) {
+    try { await putFile(`${receiptPrefix()}${fileName}`, file, 'application/pdf'); } catch (e) { console.error('S3 receipt upload failed', fileName, e.message); }
+  }
 
   const receipt = await prisma.receipt.create({ data: { paymentId, receiptNumber, pdfPath: fileName } });
   const student = payment.student;

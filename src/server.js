@@ -67,7 +67,9 @@ app.use((err, _req, res, _next) => {
 });
 
 const port = Number(process.env.PORT || 4000);
-app.listen(port, () => console.log(`INTERNINFOTECH API running on http://localhost:${port}`));
+// HOST=127.0.0.1 in production so only nginx on the same server can reach the API.
+const host = process.env.HOST || undefined;
+app.listen(port, host, () => console.log(`INTERNINFOTECH API running on http://${host || 'localhost'}:${port}`));
 if (process.env.FEE_REMINDERS !== 'off') startFeeReminderJob();
   startExamJob();
   backfillEnrollmentNos().catch((e) => console.error('enrollment numbers', e.message));

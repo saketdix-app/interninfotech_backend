@@ -1,0 +1,88 @@
+# nginx site for the Intern Infotech platform. setup-server.sh renders this to
+# /etc/nginx/sites-available/interninfotech.conf, replacing __DOMAIN__ and __APEX__.
+# Canonical address: https://__DOMAIN__  (http:// and https://__APEX__ redirect there).
+# Backend (127.0.0.1:4000) is reachable only through /api on this server.
+
+upstream ii_frontend { server 127.0.0.1:3000; keepalive 16; }
+upstream ii_backend  { server 127.0.0.1:4000; keepalive 16; }
+
+# Requests for any other host name (e.g. the bare IP) are dropped.
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+    location /.well-known/acme-challenge/ { root /var/www/certbot; }
+    location / { return 444; }
+}
+
+# Port 80: Let's Encrypt challenges, everything else to https://www
+server {
+    listen 80;
+    listen [::]:80;
+    server_name __DOMAIN__ __APEX__;
+    location /.well-known/acme-challenge/ { root /var/www/certbot; }
+    location / { return 301 https://__DOMAIN__$request_uri; }
+}
+
+# https://apex -> https://www
+server {
+    # Ubuntu 24.04 ships nginx 1.24, which needs http2 on the listen line.
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name __APEX__;
+    ssl_certificate     /etc/nginx/ssl/interninfotech/fullchain.pem;
+    ssl_certificate_key /etc/nginx/ssl/interninfotech/privkey.pem;
+    include /etc/nginx/snippets/interninfotech-ssl.conf;
+    return 301 https://__DOMAIN__$request_uri;
+}
+
+server {
+    # Ubuntu 24.04 ships nginx 1.24, which needs http2 on the listen line.
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name __DOMAIN__;
+
+    ssl_certificate     /etc/nginx/ssl/interninfotech/fullchain.pem;
+    ssl_certificate_key /etc/nginx/ssl/interninfotech/privkey.pem;
+    include /etc/nginx/snippets/interninfotech-ssl.conf;
+
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+
+    # Study-material uploads up to MAX_UPLOAD_MB (1024 MB) plus form overhead.
+    client_max_body_size 1100m;
+
+    location /api/ {
+        proxy_pass http://ii_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # Stream big uploads straight to the API instead of spooling them in nginx first.
+        proxy_request_buffering off;
+        proxy_read_timeout 900s;
+        proxy_send_timeout 900s;
+    }
+
+    location /_next/static/ {
+        proxy_pass http://ii_frontend;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    location / {
+        proxy_pass http://ii_frontend;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;
+    }
+}

@@ -113,7 +113,7 @@ All variables are listed with comments in [`.env.example`](.env.example). Leave 
 | Lead webhooks | `LEAD_WEBHOOK_SECRET`, `META_VERIFY_TOKEN`, `META_APP_SECRET`, `META_PAGE_ACCESS_TOKEN`, `META_API_VERSION` |
 | WhatsApp Cloud API | `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_BUSINESS_NUMBER`, `WHATSAPP_API_VERSION`, `WHATSAPP_TEMPLATE_LANG`, `WHATSAPP_RECEIPT_TEMPLATE`, `WHATSAPP_TEMPLATE_*` (batch assigned, content assigned, fee due, fee overdue, broadcast, exam scheduled, exam result) |
 | Email | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` |
-| File storage | `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `S3_BUCKET`, `S3_PREFIX`, `S3_ENDPOINT`, `S3_SIGNED_URL_TTL`, `MAX_UPLOAD_MB` |
+| File storage | `AWS_REGION`, `S3_BUCKET`, `S3_PREFIX`, `S3_RECEIPT_PREFIX`, `S3_ENDPOINT`, `S3_SIGNED_URL_TTL`, `MAX_UPLOAD_MB`; `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` only off EC2 (on EC2 the instance role is used) |
 | Fee reminders | `FEE_DUE_DAY`, `FEE_REMINDERS` (`off` to disable), `FEE_REMINDER_DAYS_BEFORE`, `FEE_REMINDER_REPEAT_DAYS`, `FEE_REMINDER_MAX`, `FEE_REMINDER_CHECK_MINUTES` |
 
 **Never commit `.env`.** It is in `.gitignore`.
@@ -172,3 +172,7 @@ Before going live: change every demo password, review the seeded course fees, se
 ## License
 
 Private project of INTERNINFOTECH. All rights reserved.
+
+## Deploying to AWS
+
+Terraform, server setup scripts, nginx config and the full production checklist are in [deploy/README.md](deploy/README.md).

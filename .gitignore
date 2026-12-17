@@ -16,3 +16,10 @@ receipts/*
 .DS_Store
 *.log
 *.pem
+
+# Terraform (also ignored in deploy/terraform/.gitignore)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example

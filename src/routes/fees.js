@@ -1,12 +1,11 @@
 // Accounts: students, enrollments, payments and receipts.
 import { Router } from 'express';
-import path from 'node:path';
 import fs from 'node:fs';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { ah, parse, toInt, HttpError } from '../lib/http.js';
 import { requireAuth, requireRole, has } from '../middleware/auth.js';
-import { issueReceipt, RECEIPT_DIR } from '../services/receipts.js';
+import { issueReceipt, receiptFile } from '../services/receipts.js';
 import { sendWhatsAppDocument } from '../services/whatsapp.js';
 import { audit } from '../services/audit.js';
 import { withCoverage, installmentsForEnrollment, sendFeeReminder } from '../services/feeSchedule.js';
@@ -315,7 +314,7 @@ r.get('/receipts/:id/pdf', ah(async (req, res) => {
   if (!(has(req.user, 'ADMIN', 'ACCOUNTS') || receipt.payment.studentId === req.user.id)) {
     throw new HttpError(403, 'You do not have access to this receipt');
   }
-  const file = path.join(RECEIPT_DIR, path.basename(receipt.pdfPath));
+  const file = await receiptFile(receipt.pdfPath);
   if (!fs.existsSync(file)) throw new HttpError(404, 'Receipt file missing');
   res.setHeader('Content-Disposition', `${req.query.download ? 'attachment' : 'inline'}; filename="${receipt.receiptNumber}.pdf"`);
   res.type('application/pdf').sendFile(file);
@@ -330,7 +329,7 @@ r.post('/receipts/:id/resend-whatsapp', requireRole('ACCOUNTS'), ah(async (req, 
   const s = receipt.payment.student;
   if (!s.studentProfile?.whatsappOptIn) throw new HttpError(400, 'Student has not opted in to WhatsApp notifications');
   const result = await sendWhatsAppDocument(s.studentProfile.whatsappNumber || s.phone, {
-    filePath: path.join(RECEIPT_DIR, receipt.pdfPath), fileName: `${receipt.receiptNumber}.pdf`,
+    filePath: await receiptFile(receipt.pdfPath), fileName: `${receipt.receiptNumber}.pdf`,
     caption: `Hi ${s.name}, here is your receipt ${receipt.receiptNumber}. - INTERNINFOTECH`,
     templateParams: [s.name, `Rs. ${receipt.payment.amount}`, receipt.receiptNumber],
   });

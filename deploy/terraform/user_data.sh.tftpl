@@ -1,0 +1,34 @@
+#!/bin/bash
+# First-boot bootstrap. Fetches the backend repo and runs deploy/scripts/setup-server.sh,
+# which does the real work. Log: /var/log/interninfotech-setup.log
+set -euo pipefail
+exec > >(tee -a /var/log/interninfotech-setup.log) 2>&1
+echo "=== bootstrap $(date -Is) ==="
+
+mkdir -p /etc/interninfotech
+cat > /etc/interninfotech/deploy.env <<'CONF'
+BACKEND_REPO_URL=${backend_repo_url}
+FRONTEND_REPO_URL=${frontend_repo_url}
+GIT_BRANCH=${git_branch}
+DOMAIN=${domain}
+APEX_DOMAIN=${apex_domain}
+S3_BUCKET=${s3_bucket}
+AWS_REGION=${aws_region}
+NODE_MAJOR=${node_major}
+APP_DIR=/opt/interninfotech
+APP_USER=ubuntu
+CONF
+chmod 644 /etc/interninfotech/deploy.env # no secrets here; secrets live in db.env and the app .env files
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y git ca-certificates
+
+mkdir -p /opt/interninfotech
+chown ubuntu:ubuntu /opt/interninfotech
+if [ ! -d /opt/interninfotech/backend/.git ]; then
+  sudo -u ubuntu git clone --branch "${git_branch}" "${backend_repo_url}" /opt/interninfotech/backend
+fi
+
+bash /opt/interninfotech/backend/deploy/scripts/setup-server.sh
+echo "=== bootstrap finished $(date -Is) ==="

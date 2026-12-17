@@ -104,7 +104,7 @@ r.get('/integrations', requireRole('MARKETING'), ah(async (_req, res) => {
       { key: 'WHATSAPP', name: 'WhatsApp Cloud API (incoming leads + receipts)', live: whatsappConfigured(), url: `${base}/api/webhooks/whatsapp`, needs: ['WHATSAPP_VERIFY_TOKEN', 'WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_RECEIPT_TEMPLATE'] },
       { key: 'LINKEDIN', name: 'LinkedIn Lead Gen Forms (via Zapier / Make)', live: Boolean(process.env.LEAD_WEBHOOK_SECRET), url: `${base}/api/webhooks/linkedin`, needs: ['LEAD_WEBHOOK_SECRET (send as x-webhook-secret header)'] },
       { key: 'EMAIL', name: 'Email (SMTP) for receipts and notices', live: Boolean(process.env.SMTP_HOST), url: null, needs: ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM'] },
-      { key: 'S3', name: 'Amazon S3 for videos, audio, images and files', live: s3Configured(), url: null, needs: ['AWS_REGION', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'S3_BUCKET'] },
+      { key: 'S3', name: 'Amazon S3 for videos, audio, images and files', live: s3Configured(), url: null, needs: ['AWS_REGION', 'S3_BUCKET', 'EC2 instance role (or AWS_ACCESS_KEY_ID + AWS_SECRET_ACCESS_KEY)'] },
     ],
     whatsappSender: process.env.WHATSAPP_BUSINESS_NUMBER || null,
     templates: [

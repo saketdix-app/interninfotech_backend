@@ -1,0 +1,19 @@
+# Terraform local state and secrets (state holds resource details; never commit it)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+crash.*.log
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Remote-state settings (bucket name is account-specific)
+backend.hcl
+!backend.hcl.example
