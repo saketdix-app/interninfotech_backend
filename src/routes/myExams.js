@@ -171,7 +171,7 @@ certificates.get('/:id/pdf', requireAuth, ah(async (req, res) => {
     include: { student: true, exam: { include: { course: true } }, attempt: true },
   });
   if (!cert) throw new HttpError(404, 'Certificate not found');
-  if (cert.studentId !== req.user.id && !has(req.user, 'ADMIN', 'EXAM_COORDINATOR')) throw new HttpError(403, 'Not your certificate');
+  if (cert.studentId !== req.user.id && !has(req.user, 'ADMIN', 'EXAM_COORDINATOR', 'TPO')) throw new HttpError(403, 'Not your certificate');
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `inline; filename="${cert.certNo}.pdf"`);
   writeCertificate(res, { cert, student: cert.student, exam: cert.exam, attempt: cert.attempt });

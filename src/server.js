@@ -20,6 +20,7 @@ import broadcastRoutes from './routes/broadcasts.js';
 import auditRoutes from './routes/audit.js';
 import examRoutes from './routes/exams.js';
 import { myExams, certificates } from './routes/myExams.js';
+import placementRoutes, { myInterviews } from './routes/placements.js';
 import { startExamJob } from './services/exams.js';
 import { backfillEnrollmentNos } from './services/enrollmentNo.js';
 import { auditMiddleware } from './services/audit.js';
@@ -53,6 +54,8 @@ app.use('/api/audit', auditRoutes);
 app.use('/api/exams', examRoutes);
 app.use('/api/my-exams', myExams);
 app.use('/api/certificates', certificates);
+app.use('/api/placements', placementRoutes);
+app.use('/api/my-interviews', myInterviews);
 app.use('/api', feeRoutes);
 
 app.use((_req, _res, next) => next(new HttpError(404, 'Not found')));

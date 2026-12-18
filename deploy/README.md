@@ -19,7 +19,7 @@ browser ──https──> nginx :443 ──/api/*──> backend  127.0.0.1:400
 | `terraform/` | Remote state in S3 (`backend.hcl`). New EC2 instance in the existing VPC/subnet/security group/key pair, Elastic IP, IAM role scoped to the bucket, the S3 bucket (private, encrypted, versioned). Does **not** modify certezy-backend-ec2, launch-wizard-1 or the VPC. |
 | `terraform/user_data.sh.tftpl` | First boot: clones this repo and runs `scripts/setup-server.sh`. |
 | `scripts/setup-server.sh` | Adds 4 GB swap, installs Node 22, pm2, nginx, MySQL 8 (tuned for 2 GB RAM), certbot; creates the DB + user with a generated password; writes `.env` files with generated secrets; temporary self-signed cert; builds and starts both apps under pm2 (restart on boot). Safe to re-run. |
-| `scripts/deploy.sh` | Later updates: `git pull`, `npm ci`, `prisma db push`, build, zero-downtime reload. |
+| `scripts/deploy.sh` | Later updates: `git pull`, `npm ci`, `npm run db:deploy` (Prisma migrations), build, zero-downtime reload. |
 | `scripts/enable-https.sh` | Gets the free Let's Encrypt certificate once DNS points here; auto-renews. |
 | `scripts/import-db.sh` | Loads your local MySQL dump into the server DB (backs up the server DB first). |
 | `scripts/backup-db.sh` | Nightly `mysqldump` → S3 `db-backups/`, keeps 7 days locally. |

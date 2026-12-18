@@ -16,6 +16,7 @@ The website and portal that use this API live in the companion repository **[int
 | **Sales / Marketing** | See all leads, the pipeline board, lead-source insights; marketing manages lead integrations. |
 | **Accounts** | Fee due dates and installments, payments with mode and reference, auto-generated PDF receipts (portal, email and WhatsApp), reminders, student fee overview. |
 | **Exam coordinator** | Creates exams, uploads question sets from CSV/Excel, assigns them to batches or students, schedules or starts them, exports results. |
+| **TPO** (Training and Placement Officer) | Sees every student who finished a batch and earned a certificate, schedules interviews for one student or many at once, then marks each one selected or rejected. Students get the schedule and result in the portal, by email and on WhatsApp. |
 
 Other highlights:
 
@@ -81,11 +82,11 @@ GRANT ALL PRIVILEGES ON interninfotech.* TO 'interninfotech'@'localhost';
 In `.env`, set at least `DATABASE_URL`, `JWT_SECRET` (`openssl rand -hex 32`), `FRONTEND_URL` and `SEED_PASSWORD`. Then create the tables and the demo data:
 
 ```bash
-npx prisma db push      # creates / updates tables from prisma/schema.prisma
+npm run db:deploy       # creates / updates tables by applying prisma/migrations
 npm run db:seed         # courses + one demo account per role
 ```
 
-The seed creates `admin@`, `faculty@`, `counsellor@`, `telecaller1@`, `telecaller2@`, `accounts@`, `sales@`, `marketing@` and `student@interninfotech.com`, all with the password in `SEED_PASSWORD`. Change them before going live.
+The seed creates `admin@`, `faculty@`, `counsellor@`, `telecaller1@`, `telecaller2@`, `accounts@`, `sales@`, `marketing@`, `tpo@` and `student@interninfotech.com`, all with the password in `SEED_PASSWORD`. Change them before going live.
 
 ## Running
 
@@ -93,8 +94,8 @@ The seed creates `admin@`, `faculty@`, `counsellor@`, `telecaller1@`, `telecalle
 |---|---|
 | `npm run dev` | Starts the API with auto-reload on http://localhost:4000 |
 | `npm start` | Starts the API for production |
-| `npm run db:push` | Syncs the database with `prisma/schema.prisma` |
-| `npm run db:migrate` | Creates a Prisma migration (if you move to migrations) |
+| `npm run db:deploy` | Applies new migrations from `prisma/migrations` (marks the old db-push schema as the `0_init` baseline the first time) |
+| `npm run db:migrate` | After you change `prisma/schema.prisma`: creates a new migration and applies it locally |
 | `npm run db:seed` | Loads courses and demo accounts |
 | `npm run db:studio` | Opens Prisma Studio to browse the data |
 
@@ -111,7 +112,7 @@ All variables are listed with comments in [`.env.example`](.env.example). Leave 
 | Core | `PORT`, `DATABASE_URL`, `JWT_SECRET`, `FRONTEND_URL` (comma-separated for several origins), `PUBLIC_API_URL`, `SEED_PASSWORD` |
 | Institute (receipts, certificates) | `INSTITUTE_NAME`, `INSTITUTE_ADDRESS`, `INSTITUTE_PHONE`, `INSTITUTE_EMAIL`, `CERTIFICATE_SIGNATORY`, `ENROLLMENT_PREFIX`, `TZ_DISPLAY` |
 | Lead webhooks | `LEAD_WEBHOOK_SECRET`, `META_VERIFY_TOKEN`, `META_APP_SECRET`, `META_PAGE_ACCESS_TOKEN`, `META_API_VERSION` |
-| WhatsApp Cloud API | `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_BUSINESS_NUMBER`, `WHATSAPP_API_VERSION`, `WHATSAPP_TEMPLATE_LANG`, `WHATSAPP_RECEIPT_TEMPLATE`, `WHATSAPP_TEMPLATE_*` (batch assigned, content assigned, fee due, fee overdue, broadcast, exam scheduled, exam result) |
+| WhatsApp Cloud API | `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_BUSINESS_NUMBER`, `WHATSAPP_API_VERSION`, `WHATSAPP_TEMPLATE_LANG`, `WHATSAPP_RECEIPT_TEMPLATE`, `WHATSAPP_TEMPLATE_*` (batch assigned, content assigned, fee due, fee overdue, broadcast, exam scheduled, exam result, interview scheduled, interview result) |
 | Email | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` |
 | File storage | `AWS_REGION`, `S3_BUCKET`, `S3_PREFIX`, `S3_RECEIPT_PREFIX`, `S3_ENDPOINT`, `S3_SIGNED_URL_TTL`, `MAX_UPLOAD_MB`; `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` only off EC2 (on EC2 the instance role is used) |
 | Fee reminders | `FEE_DUE_DAY`, `FEE_REMINDERS` (`off` to disable), `FEE_REMINDER_DAYS_BEFORE`, `FEE_REMINDER_REPEAT_DAYS`, `FEE_REMINDER_MAX`, `FEE_REMINDER_CHECK_MINUTES` |
@@ -141,6 +142,8 @@ All endpoints are under `/api`. Send `Authorization: Bearer <token>` from `/api/
 | My exams | `/api/my-exams` | list, `POST /:id/start`, `PUT /:id/answers`, `POST /:id/submit` |
 | Certificates | `/api/certificates` | `GET /verify/:code` (public), `GET /my`, `GET /:id/pdf` |
 | Admin | `/api/admin` | `GET /dashboard`, `GET /insights`, `GET /search`, `GET /integrations`, `POST /integrations/test-lead` |
+| Placements (TPO) | `/api/placements` | `GET /students?view=ready\|certified`, `GET /interviews`, `POST /interviews` (one or many students), `PATCH /interviews/:id`, `POST /interviews/status` (selected / rejected / cancelled) |
+| My interviews | `/api/my-interviews` | the student's own interviews and results |
 | Activity log | `/api/audit` | list, `GET /facets`, `GET /export` (CSV) |
 
 Errors come back as `{ "error": "message", "details": ... }` with a matching HTTP status.
@@ -162,7 +165,7 @@ The portal's *Integrations* page shows which ones are connected.
 
 1. Provision Node.js 22 and MySQL 8 (or a managed MySQL such as AWS RDS / DigitalOcean).
 2. Set the environment variables on the server or hosting platform. Use a strong unique `JWT_SECRET` and database password.
-3. `npm ci && npx prisma db push && npm start`, kept running with a process manager such as PM2 or systemd, or a platform like Render / Railway.
+3. `npm ci && npm run db:deploy && npm start`, kept running with a process manager such as PM2 or systemd, or a platform like Render / Railway.
 4. Put it behind HTTPS (Nginx, Caddy or the platform's proxy). `trust proxy` is already enabled.
 5. Set `FRONTEND_URL` to the website's domain (for CORS) and `PUBLIC_API_URL` to the API's domain.
 6. Use S3 for uploads in production, and back up the database and the `receipts/` folder.

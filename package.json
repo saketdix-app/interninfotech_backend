@@ -9,6 +9,8 @@
     "start": "node --env-file=.env src/server.js",
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev",
+    "db:baseline": "node --env-file=.env scripts/db-baseline.js",
+    "db:deploy": "npm run db:baseline && prisma migrate deploy",
     "db:seed": "node --env-file=.env prisma/seed.js",
     "db:studio": "prisma studio",
     "storage:sync-s3": "node --env-file=.env scripts/sync-to-s3.js"

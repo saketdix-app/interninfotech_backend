@@ -19,6 +19,7 @@ enum Role {
   TELECALLER
   ACCOUNTS
   EXAM_COORDINATOR
+  TPO // Training and Placement Officer
 }
 
 enum UserStatus {
@@ -62,6 +63,8 @@ model User {
   examAssignments    ExamAssignment[]
   examAttempts       ExamAttempt[]
   certificates       Certificate[]
+  interviews         Interview[]      @relation("InterviewStudent")
+  interviewsCreated  Interview[]      @relation("InterviewCreator")
 }
 
 // Running numbers (student enrollment numbers, certificate numbers).
@@ -412,25 +415,25 @@ enum FeePlan {
 }
 
 model Enrollment {
-  id           Int              @id @default(autoincrement())
-  studentId    Int
-  student      User             @relation("EnrollmentStudent", fields: [studentId], references: [id])
-  courseId     Int
-  course       Course           @relation(fields: [courseId], references: [id])
-  batchId      Int?
-  batch        Batch?           @relation(fields: [batchId], references: [id])
-  totalFee     Decimal          @db.Decimal(10, 2)
-  discount     Decimal          @default(0) @db.Decimal(10, 2)
-  status       EnrollmentStatus @default(ACTIVE)
+  id               Int              @id @default(autoincrement())
+  studentId        Int
+  student          User             @relation("EnrollmentStudent", fields: [studentId], references: [id])
+  courseId         Int
+  course           Course           @relation(fields: [courseId], references: [id])
+  batchId          Int?
+  batch            Batch?           @relation(fields: [batchId], references: [id])
+  totalFee         Decimal          @db.Decimal(10, 2)
+  discount         Decimal          @default(0) @db.Decimal(10, 2)
+  status           EnrollmentStatus @default(ACTIVE)
   // How the fee is paid: all at once, or a down payment then monthly installments.
   feePlan          FeePlan?
-  downPayment      Decimal?     @db.Decimal(10, 2)
+  downPayment      Decimal?         @db.Decimal(10, 2)
   installmentCount Int?
-  createdById  Int?
-  createdBy    User?            @relation("EnrollmentCreator", fields: [createdById], references: [id])
-  createdAt    DateTime         @default(now())
-  payments     Payment[]
-  installments FeeInstallment[]
+  createdById      Int?
+  createdBy        User?            @relation("EnrollmentCreator", fields: [createdById], references: [id])
+  createdAt        DateTime         @default(now())
+  payments         Payment[]
+  installments     FeeInstallment[]
 }
 
 // Fee schedule. An installment counts as paid once PAID payments on the enrollment
@@ -564,4 +567,45 @@ model Broadcast {
   failed       Int      @default(0)
   status       String   @default("SENDING")
   createdAt    DateTime @default(now())
+}
+
+// ---------- Placements (TPO) ----------
+
+enum InterviewStatus {
+  SCHEDULED
+  SELECTED
+  REJECTED
+  CANCELLED
+}
+
+enum InterviewMode {
+  IN_PERSON
+  ONLINE
+  PHONE
+}
+
+// One interview for one student. Scheduling many students at once creates one row each,
+// sharing a groupKey so the TPO can see them as one round.
+model Interview {
+  id          Int             @id @default(autoincrement())
+  studentId   Int
+  student     User            @relation("InterviewStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  company     String
+  jobRole     String
+  scheduledAt DateTime
+  mode        InterviewMode   @default(IN_PERSON)
+  location    String?         @db.Text // address, or meeting link for online
+  notes       String?         @db.Text // shown to the student
+  status      InterviewStatus @default(SCHEDULED)
+  resultNote  String?         @db.Text // shown to the student with the result
+  decidedAt   DateTime?
+  groupKey    String?
+  createdById Int?
+  createdBy   User?           @relation("InterviewCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([studentId])
+  @@index([status, scheduledAt])
+  @@index([groupKey])
 }

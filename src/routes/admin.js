@@ -63,6 +63,20 @@ r.get('/dashboard', ah(async (req, res) => {
     ]);
     out.exams = { upcoming, drafts, submitted, passed };
   }
+  if (has(req.user, 'ADMIN', 'TPO')) {
+    const now = new Date();
+    const doneBatch = { OR: [{ isActive: false }, { endDate: { lt: now } }] };
+    const [ready, certified, upcoming, selected, rejected, placed] = await Promise.all([
+      prisma.user.count({ where: { role: 'STUDENT', status: { not: 'DISABLED' }, certificates: { some: {} }, batchMemberships: { some: { batch: doneBatch } } } }),
+      prisma.user.count({ where: { role: 'STUDENT', status: { not: 'DISABLED' }, certificates: { some: {} } } }),
+      prisma.interview.count({ where: { status: 'SCHEDULED', scheduledAt: { gte: now } } }),
+      prisma.interview.count({ where: { status: 'SELECTED' } }),
+      prisma.interview.count({ where: { status: 'REJECTED' } }),
+      prisma.user.count({ where: { role: 'STUDENT', interviews: { some: { status: 'SELECTED' } } } }),
+    ]);
+    const awaitingResult = await prisma.interview.count({ where: { status: 'SCHEDULED', scheduledAt: { lt: now } } });
+    out.placements = { ready, certified, upcoming, awaitingResult, selected, rejected, placed };
+  }
   if (isAdmin) {
     out.pendingApprovals = await prisma.user.count({ where: { status: 'PENDING' } });
   }
@@ -87,7 +101,8 @@ r.get('/dashboard', ah(async (req, res) => {
     const { studentExamWhere } = await import('../services/exams.js');
     const exams = await prisma.exam.findMany({ where: { ...studentExamWhere(id), status: 'SCHEDULED' }, select: { id: true, startAt: true, joinWindowMinutes: true, attempts: { where: { studentId: id }, select: { id: true } } } });
     const openExams = exams.filter((e) => !e.attempts.length && e.startAt && Date.now() <= e.startAt.getTime() + e.joinWindowMinutes * 60000).length;
-    out.student = { batches, contents, courses, feeBalance, feePaid: paid, openExams, enrollmentNo: req.user.enrollmentNo };
+    const upcomingInterviews = await prisma.interview.count({ where: { studentId: id, status: 'SCHEDULED', scheduledAt: { gte: new Date() } } });
+    out.student = { batches, contents, courses, feeBalance, feePaid: paid, openExams, upcomingInterviews, enrollmentNo: req.user.enrollmentNo };
   }
   res.json(out);
 }));

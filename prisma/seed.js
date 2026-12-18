@@ -64,6 +64,7 @@ const staff = [
   ['Accounts Demo', 'accounts@interninfotech.com', 'ACCOUNTS'],
   ['Sales Demo', 'sales@interninfotech.com', 'SALES'],
   ['Marketing Demo', 'marketing@interninfotech.com', 'MARKETING'],
+  ['Placement Officer Demo', 'tpo@interninfotech.com', 'TPO'],
 ];
 
 async function main() {

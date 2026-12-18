@@ -1,5 +1,5 @@
 #!/bin/bash
-# Pulls the latest code, installs packages, updates the DB schema, builds and (re)starts.
+# Pulls the latest code, installs packages, applies DB migrations, builds and (re)starts.
 # Run as the app user (ubuntu), not root:
 #   bash /opt/interninfotech/backend/deploy/scripts/deploy.sh
 set -euo pipefail
@@ -18,9 +18,9 @@ echo ">>> backend"
 cd "$APP_DIR/backend"
 npm ci --no-audit --no-fund
 npx prisma generate
-# No migrations folder in this repo: db push applies schema.prisma to MySQL. It refuses
-# changes that would lose data unless you add --accept-data-loss yourself.
-npx prisma db push --skip-generate
+# Schema changes are Prisma migrations (prisma/migrations). db:deploy first marks the
+# old db-push schema as the 0_init baseline (once), then applies any new migrations.
+npm run db:deploy
 APP_DIR="$APP_DIR" pm2 startOrReload "$ECO" --only backend --update-env
 
 # Wait for the API so the frontend build can read the course list.

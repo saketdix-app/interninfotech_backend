@@ -13,5 +13,5 @@ mysqldump --single-transaction interninfotech | gzip > "/var/backups/interninfot
 echo ">>> importing $DUMP"
 if [[ "$DUMP" == *.gz ]]; then gunzip -c "$DUMP" | mysql interninfotech; else mysql interninfotech < "$DUMP"; fi
 echo ">>> bringing the schema up to date and restarting"
-sudo -u "$APP_USER" -H bash -lc "cd $APP_DIR/backend && npx prisma db push --skip-generate && pm2 restart backend"
+sudo -u "$APP_USER" -H bash -lc "cd $APP_DIR/backend && npm run db:deploy && pm2 restart backend"
 echo ">>> done. Users: $(mysql -N interninfotech -e 'SELECT COUNT(*) FROM User' 2>/dev/null || echo '?')"

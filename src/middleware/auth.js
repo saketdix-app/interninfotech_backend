@@ -2,7 +2,7 @@ import jwt from 'jsonwebtoken';
 import { prisma } from '../lib/prisma.js';
 import { HttpError } from '../lib/http.js';
 
-export const STAFF_ROLES = ['ADMIN', 'FACULTY', 'COUNSELLOR', 'SALES', 'MARKETING', 'TELECALLER', 'ACCOUNTS', 'EXAM_COORDINATOR'];
+export const STAFF_ROLES = ['ADMIN', 'FACULTY', 'COUNSELLOR', 'SALES', 'MARKETING', 'TELECALLER', 'ACCOUNTS', 'EXAM_COORDINATOR', 'TPO'];
 export const ALL_ROLES = [...STAFF_ROLES, 'STUDENT'];
 
 export function signToken(user) {
